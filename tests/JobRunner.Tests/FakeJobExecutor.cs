@@ -42,12 +42,17 @@ public sealed class FakeJobExecutor : JobExecutor
     /// <summary>
     /// Creates a minimal .sh script in a temp location that just sleeps.
     /// </summary>
+    private static void WriteUnixScript(string path, string content)
+    {
+        File.WriteAllBytes(path, System.Text.Encoding.UTF8.GetBytes(content.Replace("\r\n", "\n")));
+    }
+
     public static string CreateSleepScript(string dir, string jobName, int sleepSeconds = 300)
     {
         var outputDir = Path.Combine(dir, jobName);
         Directory.CreateDirectory(outputDir);
         var scriptPath = Path.Combine(outputDir, "script.sh");
-        File.WriteAllText(scriptPath, $"#!/bin/bash\nsleep {sleepSeconds}\n");
+        WriteUnixScript(scriptPath, $"#!/bin/bash\nsleep {sleepSeconds}\n");
         return scriptPath;
     }
 
@@ -56,7 +61,7 @@ public sealed class FakeJobExecutor : JobExecutor
         var outputDir = Path.Combine(dir, jobName);
         Directory.CreateDirectory(outputDir);
         var scriptPath = Path.Combine(outputDir, "script.sh");
-        File.WriteAllText(scriptPath, $"#!/bin/bash\necho \"{message}\"\n");
+        WriteUnixScript(scriptPath, $"#!/bin/bash\necho \"{message}\"\n");
         return scriptPath;
     }
 }

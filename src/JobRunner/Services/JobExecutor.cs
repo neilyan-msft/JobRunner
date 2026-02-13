@@ -16,9 +16,9 @@ public class JobExecutor
         _logger = logger;
     }
 
-    public (Process Process, string OutputDir, Task OutputComplete) StartJob(string jobName, string scriptPath)
+    public virtual (Process Process, string OutputDir, Task OutputComplete) StartJob(string jobName, string scriptPath)
     {
-        var outputDir = Path.Combine(_options.JobOutputPath, jobName);
+        var outputDir = Path.GetFullPath(Path.Combine(_options.JobOutputPath, jobName));
         Directory.CreateDirectory(outputDir);
 
         var destScript = Path.Combine(outputDir, "script.sh");
@@ -31,7 +31,7 @@ public class JobExecutor
         var psi = new ProcessStartInfo
         {
             FileName = _options.ShellPath,
-            Arguments = $"\"{destScript}\"",
+            Arguments = $"\"{destScript.Replace('\\', '/')}\"",
             WorkingDirectory = outputDir,
             UseShellExecute = false,
             RedirectStandardOutput = true,

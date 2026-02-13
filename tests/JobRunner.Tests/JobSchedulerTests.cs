@@ -4,17 +4,18 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace JobRunner.Tests;
 
+[Collection("Sequential")]
 public class JobSchedulerTests : IDisposable
 {
     private readonly string _tempDir;
-    private readonly FakeJobExecutor _executor;
+    private readonly MockJobExecutor _executor;
     private readonly JobScheduler _scheduler;
 
     public JobSchedulerTests()
     {
         _tempDir = Path.Combine(Path.GetTempPath(), "JobRunnerTests_" + Guid.NewGuid().ToString("N")[..8]);
         Directory.CreateDirectory(_tempDir);
-        _executor = new FakeJobExecutor(_tempDir);
+        _executor = new MockJobExecutor(_tempDir);
         _scheduler = new JobScheduler(_executor, maxConcurrent: 10, NullLogger<JobScheduler>.Instance);
     }
 
@@ -25,14 +26,19 @@ public class JobSchedulerTests : IDisposable
         foreach (var job in running)
             _scheduler.KillJob(job.Id);
 
-        Thread.Sleep(500); // Let processes terminate
+        // Wait until all processes are actually terminated
+        for (int i = 0; i < 20; i++)
+        {
+            Thread.Sleep(250);
+            if (_scheduler.RunningCount == 0) break;
+        }
 
         try { Directory.Delete(_tempDir, recursive: true); } catch { }
     }
 
     private JobDescriptor MakeDescriptor(string name, JobPriority priority)
     {
-        var scriptPath = FakeJobExecutor.CreateSleepScript(_tempDir, name);
+        var scriptPath = MockJobExecutor.CreateLongRunningScript(_tempDir, name);
         return new JobDescriptor(name, priority, scriptPath);
     }
 

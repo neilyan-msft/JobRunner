@@ -6,6 +6,7 @@ using Microsoft.Extensions.Options;
 
 namespace JobRunner.Tests;
 
+[Collection("Sequential")]
 public class IntegrationTests : IDisposable
 {
     private readonly string _tempDir;
@@ -44,6 +45,27 @@ public class IntegrationTests : IDisposable
         try { Directory.Delete(_tempDir, recursive: true); } catch { }
     }
 
+    private bool WaitForContent(string filePath, out string content, int timeoutSeconds = 30)
+    {
+        content = "";
+        var deadline = DateTime.UtcNow.AddSeconds(timeoutSeconds);
+        while (DateTime.UtcNow < deadline)
+        {
+            Thread.Sleep(500);
+            try
+            {
+                if (File.Exists(filePath))
+                {
+                    content = ReadFileShared(filePath).Trim();
+                    if (!string.IsNullOrEmpty(content))
+                        return true;
+                }
+            }
+            catch { }
+        }
+        return false;
+    }
+
     private static string ReadFileShared(string path)
     {
         using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
@@ -54,7 +76,8 @@ public class IntegrationTests : IDisposable
     private string DropScript(string fileName, string content)
     {
         var path = Path.Combine(_jobPoolDir, fileName);
-        File.WriteAllText(path, content);
+        // Write with Unix line endings so bash can execute the script
+        File.WriteAllBytes(path, System.Text.Encoding.UTF8.GetBytes(content.Replace("\r\n", "\n")));
         return path;
     }
 
@@ -78,24 +101,11 @@ public class IntegrationTests : IDisposable
     {
         SubmitFromPool("Low-Echo.sh", "#!/bin/bash\necho hello\n");
 
-        var stdoutPath = Path.Combine(_jobOutputDir, "Echo", "stdout.log");
-
-        // Poll until the file has non-empty content (process may be slow under load)
-        string content = "";
-        for (int i = 0; i < 40; i++)
-        {
-            Thread.Sleep(500);
-            try
-            {
-                if (File.Exists(stdoutPath))
-                {
-                    content = ReadFileShared(stdoutPath).Trim();
-                    if (!string.IsNullOrEmpty(content))
-                        break;
-                }
-            }
-            catch { }
-        }
+        // Wait for process to finish and output to flush
+        Assert.True(WaitForContent(
+            Path.Combine(_jobOutputDir, "Echo", "stdout.log"),
+            out var content,
+            timeoutSeconds: 30));
 
         Assert.Equal("hello", content);
     }
@@ -120,19 +130,10 @@ public class IntegrationTests : IDisposable
     {
         SubmitFromPool("Low-ErrJob.sh", "#!/bin/bash\necho \"error output\" >&2\n");
 
-        var stderrPath = Path.Combine(_jobOutputDir, "ErrJob", "stderr.log");
-
-        string content = "";
-        for (int i = 0; i < 20; i++)
-        {
-            Thread.Sleep(500);
-            if (File.Exists(stderrPath))
-            {
-                content = ReadFileShared(stderrPath).Trim();
-                if (!string.IsNullOrEmpty(content))
-                    break;
-            }
-        }
+        Assert.True(WaitForContent(
+            Path.Combine(_jobOutputDir, "ErrJob", "stderr.log"),
+            out var content,
+            timeoutSeconds: 30));
 
         Assert.Equal("error output", content);
     }
