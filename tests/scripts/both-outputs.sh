@@ -1,0 +1,3 @@
+#!/bin/bash
+echo "stdout output"
+echo "stderr output" >&2
