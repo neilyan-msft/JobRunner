@@ -1,7 +1,20 @@
+# Build outputs
 bin/
 obj/
+
+# IDE
 .vs/
 *.user
+*.suo
+
+# NuGet
+*.nupkg
+packages/
+
+# Runtime folders
 JobPool/
 JobOutput/
+TestJobs/
+
+# Windows reserved name file
 nul
